@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "83651696561",
+    "project_id": "voicetovoice-ebebd",
+    "storage_bucket": "voicetovoice-ebebd.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:83651696561:android:7010a46c5902652000cf90",
+        "android_client_info": {
+          "package_name": "com.example.voicetovoice"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyD6K5IWnCFd20WoHeG6xVGR-roD5BIknMA"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

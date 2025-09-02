@@ -1,0 +1,32 @@
+<resources>
+    <string name="app_name">VoiceToVoice</string>
+    <string name="start_stop">Start / Stop Recording</string>
+    <string name="listening">Listening... Tap to stop</string>
+    <string name="original_hint">Original will appear here</string>
+    <string name="translated_hint">Translation will appear here</string>
+    <string name="play">Play</string>
+    <string name="save">Save</string>
+    <string-array name="languages">
+        <item>English</item>
+        <item>Hindi</item>
+        <item>Spanish</item>
+        <item>French</item>
+    </string-array>
+   <string name="translate">Translate</string>
+    <string name="play_audio">Play Audio</string>
+    <string name="record_audio">Record</string>
+
+    <!-- Labels -->
+    <string name="source_language">Source Language</string>
+    <string name="target_language">Target Language</string>
+    <string name="translated_text">Translated Text</string>
+
+    <!-- Messages -->
+    <string name="recording_started">Recording started...</string>
+    <string name="recording_stopped">Recording stopped.</string>
+    <string name="translation_failed">Translation failed, please try again.</string>
+    <string name="speech_not_supported">Speech recognition not supported on this device.</string>
+    <string name="no_internet">No internet connection available.</string>
+
+</resources>
+
