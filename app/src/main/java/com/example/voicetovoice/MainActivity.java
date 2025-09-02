@@ -46,7 +46,7 @@ public class MainActivity extends AppCompatActivity {
 
     // UI
     private Spinner spinnerSource, spinnerTarget;
-    private Button btnRecord, btnTranslate, btnPlay, btnSave;
+    private Button btnRecord, btnTranslate, btnPlay;
     private TextView tvOriginal, tvTranslated, tvStatus;
     private ProgressBar progressBar;
 
@@ -65,37 +65,36 @@ public class MainActivity extends AppCompatActivity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
-        setContentView(R.layout.activity_main); // ensure layout IDs match (spinner_src, spinner_tgt etc.)
+        setContentView(R.layout.activity_main);
 
-        // --- find views (IDs from your layout)
         spinnerSource = findViewById(R.id.spinner_src);
         spinnerTarget = findViewById(R.id.spinner_tgt);
         btnRecord = findViewById(R.id.btn_record);
-        btnTranslate = findViewById(R.id.btn_save); // keep as translate/save
+        btnTranslate = findViewById(R.id.btn_save);
         btnPlay = findViewById(R.id.btn_play);
-        // optional save button if different:
-        // btnSave = findViewById(R.id.btn_save_audio);
         tvOriginal = findViewById(R.id.tv_original);
         tvTranslated = findViewById(R.id.tv_translated);
         tvStatus = findViewById(R.id.tv_status);
         progressBar = findViewById(R.id.progress_upload);
 
-        // disable translate/play until there is a translation
         btnPlay.setEnabled(false);
-        btnTranslate.setEnabled(true); // translate button is allowed after speech
+        btnTranslate.setEnabled(true);
 
-        // --- Firebase
+        // Firebase
         dbRef = FirebaseDatabase.getInstance().getReference("translations");
 
-        // --- TTS init
+        // TTS init
         tts = new TextToSpeech(this, status -> {
             if (status == TextToSpeech.SUCCESS) {
                 tts.setLanguage(Locale.ENGLISH);
             }
         });
 
-        // --- Spinner setup
-        final String[] languages = {"English", "Hindi", "Spanish", "French", "German"};
+        // Supported languages
+        final String[] languages = {
+                "English", "Hindi", "Spanish", "French", "German",
+                "Italian", "Portuguese", "Russian", "Japanese", "Chinese", "Korean"
+        };
         ArrayAdapter<String> adapter = new ArrayAdapter<>(this,
                 android.R.layout.simple_spinner_item, languages);
         adapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);
@@ -104,28 +103,34 @@ public class MainActivity extends AppCompatActivity {
         spinnerTarget.setAdapter(adapter);
 
         // default selections
-        spinnerSource.setSelection(0); // English
-        spinnerTarget.setSelection(1); // Hindi, change if you want
+        spinnerSource.setSelection(0);
+        spinnerTarget.setSelection(1);
 
         // map selection -> code
         spinnerSource.setOnItemSelectedListener(new AdapterView.OnItemSelectedListener() {
-            @Override public void onItemSelected(AdapterView<?> parent, View view, int position, long id) {
+            @Override
+            public void onItemSelected(AdapterView<?> parent, View view, int position, long id) {
                 sourceLangCode = getCodeForLanguage(parent.getItemAtPosition(position).toString());
                 Log.d(TAG, "Source language chosen: " + sourceLangCode);
             }
-            @Override public void onNothingSelected(AdapterView<?> parent) { sourceLangCode = "en"; }
+
+            @Override
+            public void onNothingSelected(AdapterView<?> parent) { sourceLangCode = "en"; }
         });
+
         spinnerTarget.setOnItemSelectedListener(new AdapterView.OnItemSelectedListener() {
-            @Override public void onItemSelected(AdapterView<?> parent, View view, int position, long id) {
+            @Override
+            public void onItemSelected(AdapterView<?> parent, View view, int position, long id) {
                 targetLangCode = getCodeForLanguage(parent.getItemAtPosition(position).toString());
                 Log.d(TAG, "Target language chosen: " + targetLangCode);
             }
-            @Override public void onNothingSelected(AdapterView<?> parent) { targetLangCode = "en"; }
+
+            @Override
+            public void onNothingSelected(AdapterView<?> parent) { targetLangCode = "en"; }
         });
 
-        // --- Buttons
+        // Buttons
         btnRecord.setOnClickListener(v -> {
-            // request mic permission if not granted
             if (ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO)
                     != PackageManager.PERMISSION_GRANTED) {
                 ActivityCompat.requestPermissions(this,
@@ -140,31 +145,49 @@ public class MainActivity extends AppCompatActivity {
                 Toast.makeText(this, "Please speak something first", Toast.LENGTH_SHORT).show();
                 return;
             }
-            // ensure we use latest source/target codes
             tvStatus.setText("");
             translateWithFallback(spokenText, sourceLangCode, targetLangCode);
         });
 
-        btnPlay.setOnClickListener(v -> {
-            if (translatedText == null || translatedText.trim().isEmpty()) {
-                Toast.makeText(this, "No translation available to play", Toast.LENGTH_SHORT).show();
-                return;
-            }
-            // try to set TTS locale to the target language
-            try {
-                Locale locale = new Locale(targetLangCode);
-                int res = tts.setLanguage(locale);
-                if (res == TextToSpeech.LANG_MISSING_DATA || res == TextToSpeech.LANG_NOT_SUPPORTED) {
-                    tts.setLanguage(Locale.ENGLISH);
-                }
-            } catch (Exception e) {
-                Log.w(TAG, "TTS locale fail: " + e.getMessage());
-            }
-            tts.speak(translatedText, TextToSpeech.QUEUE_FLUSH, null, "TTSID");
-        });
+        btnPlay.setOnClickListener(v -> playTranslation());
     }
 
-    // map readable name to language code
+    private void playTranslation() {
+        if (translatedText == null || translatedText.trim().isEmpty()) {
+            Toast.makeText(this, "No translation available to play", Toast.LENGTH_SHORT).show();
+            return;
+        }
+        try {
+            Locale ttsLocale = getTTSLocale(targetLangCode);
+            int res = tts.setLanguage(ttsLocale);
+            if (res == TextToSpeech.LANG_MISSING_DATA || res == TextToSpeech.LANG_NOT_SUPPORTED) {
+                Toast.makeText(this, "TTS not supported for selected language, using English", Toast.LENGTH_SHORT).show();
+                tts.setLanguage(Locale.ENGLISH);
+            }
+        } catch (Exception e) {
+            Log.w(TAG, "TTS locale fail: " + e.getMessage());
+            tts.setLanguage(Locale.ENGLISH);
+        }
+        tts.speak(translatedText, TextToSpeech.QUEUE_FLUSH, null, "TTSID");
+    }
+
+    private Locale getTTSLocale(String code) {
+        switch (code) {
+            case "en": return Locale.ENGLISH;
+            case "hi": return new Locale("hi", "IN");
+            case "es": return new Locale("es", "ES");
+            case "fr": return Locale.FRENCH;
+            case "de": return Locale.GERMAN;
+            case "it": return Locale.ITALIAN;
+            case "pt": return new Locale("pt", "PT");
+            case "ru": return new Locale("ru", "RU");
+            case "ja": return Locale.JAPANESE;
+            case "zh": return Locale.CHINESE;
+            case "ko": return Locale.KOREAN;
+            default: return Locale.ENGLISH;
+        }
+    }
+
     private String getCodeForLanguage(String name) {
         if (name == null) return "en";
         switch (name.toLowerCase()) {
@@ -172,20 +195,24 @@ public class MainActivity extends AppCompatActivity {
             case "spanish": return "es";
             case "french": return "fr";
             case "german": return "de";
+            case "italian": return "it";
+            case "portuguese": return "pt";
+            case "russian": return "ru";
+            case "japanese": return "ja";
+            case "chinese": return "zh";
+            case "korean": return "ko";
             default: return "en";
         }
     }
 
-    // --- Speech recognition (simple Intent)
     private void startSpeechRecognition() {
         Intent intent = new Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH);
         intent.putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM);
-        // use source language for recognition
         intent.putExtra(RecognizerIntent.EXTRA_LANGUAGE, new Locale(sourceLangCode));
         try {
             startActivityForResult(intent, SPEECH_REQUEST_CODE);
         } catch (Exception e) {
-            Toast.makeText(this, "Speech recognition not supported on this device", Toast.LENGTH_SHORT).show();
+            Toast.makeText(this, "Speech recognition not supported", Toast.LENGTH_SHORT).show();
             Log.e(TAG, "startSpeechRecognition error: " + e.getMessage());
         }
     }
@@ -198,23 +225,20 @@ public class MainActivity extends AppCompatActivity {
             if (res != null && !res.isEmpty()) {
                 spokenText = res.get(0);
                 tvOriginal.setText("You said: " + spokenText);
-                // enable translate button
                 btnTranslate.setEnabled(true);
             }
         }
     }
 
-    // main translation attempt: first LibreTranslate, then MyMemory fallback
     private void translateWithFallback(String inputText, String srcCode, String tgtCode) {
         progressBar.setVisibility(View.VISIBLE);
-        tvStatus.setText("Translating (LibreTranslate) ...");
+        tvStatus.setText("Translating ...");
         translatedText = "";
 
         new Thread(() -> {
             try {
                 boolean success = tryLibreTranslate(inputText, srcCode, tgtCode);
                 if (!success) {
-                    Log.w(TAG, "LibreTranslate failed, trying fallback MyMemory");
                     runOnUiThread(() -> tvStatus.setText("LibreTranslate failed, trying fallback..."));
                     success = tryMyMemory(inputText, srcCode, tgtCode);
                 }
@@ -227,7 +251,6 @@ public class MainActivity extends AppCompatActivity {
                         tvTranslated.setText(translatedText);
                         btnPlay.setEnabled(true);
 
-                        // save to Firebase
                         Map<String, String> doc = new HashMap<>();
                         doc.put("original", spokenText);
                         doc.put("translated", translatedText);
@@ -254,7 +277,6 @@ public class MainActivity extends AppCompatActivity {
         }).start();
     }
 
-    // Updated LibreTranslate attempt
     private boolean tryLibreTranslate(String inputText, String src, String tgt) {
         HttpURLConnection conn = null;
         try {
@@ -263,7 +285,6 @@ public class MainActivity extends AppCompatActivity {
             conn.setRequestMethod("POST");
             conn.setRequestProperty("Accept", "application/json");
             conn.setRequestProperty("Content-Type", "application/x-www-form-urlencoded");
-            conn.setRequestProperty("User-Agent", "Mozilla/5.0 (Android app)");
             conn.setDoOutput(true);
 
             String data = "q=" + URLEncoder.encode(inputText, "UTF-8")
@@ -285,21 +306,13 @@ public class MainActivity extends AppCompatActivity {
             in.close();
 
             String response = sb.toString();
-            Log.d(TAG, "LibreTranslate HTTP " + code + " response: " + response);
-
-            // check if response starts with '{' => JSON, otherwise it's likely HTML
             if (response.trim().startsWith("{")) {
                 JSONObject json = new JSONObject(response);
                 if (json.has("translatedText")) {
                     translatedText = json.getString("translatedText");
                     return true;
-                } else {
-                    Log.w(TAG, "LibreTranslate returned JSON without translatedText field");
                 }
-            } else {
-                Log.w(TAG, "LibreTranslate returned non-JSON (likely HTML), skipping");
             }
-
             return false;
         } catch (Exception e) {
             Log.e(TAG, "LibreTranslate exception: " + e.getMessage(), e);
@@ -309,8 +322,6 @@ public class MainActivity extends AppCompatActivity {
         }
     }
 
-
-    // Fallback: MyMemory GET API (public, free, limited)
     private boolean tryMyMemory(String inputText, String src, String tgt) {
         HttpURLConnection conn = null;
         try {
@@ -321,7 +332,6 @@ public class MainActivity extends AppCompatActivity {
             conn = (HttpURLConnection) url.openConnection();
             conn.setRequestMethod("GET");
             conn.setRequestProperty("Accept", "application/json");
-            conn.setRequestProperty("User-Agent", "Mozilla/5.0 (Android app)");
 
             int code = conn.getResponseCode();
             InputStream is = (code >= 200 && code < 300) ? conn.getInputStream() : conn.getErrorStream();
@@ -332,8 +342,6 @@ public class MainActivity extends AppCompatActivity {
             in.close();
 
             String response = sb.toString();
-            Log.d(TAG, "MyMemory HTTP " + code + " response: " + response);
-
             if (code >= 200 && code < 300) {
                 JSONObject json = new JSONObject(response);
                 if (json.has("responseData")) {
@@ -353,7 +361,6 @@ public class MainActivity extends AppCompatActivity {
         }
     }
 
-    // handle mic permission result
     @Override
     public void onRequestPermissionsResult(int requestCode,
                                            @NonNull String[] permissions,

@@ -5,7 +5,7 @@
     <string name="original_hint">Original will appear here</string>
     <string name="translated_hint">Translation will appear here</string>
     <string name="play">Play</string>
-    <string name="save">Save</string>
+    <string name="save">Translate and Save</string>
     <string-array name="languages">
         <item>English</item>
         <item>Hindi</item>
